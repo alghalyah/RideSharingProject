@@ -25,18 +25,21 @@ public class BST<K extends Comparable<K>, T> implements IBST<K,T> {
             int count;
             
             public BST() {
-            curr= root = null;
+            current= root = null;
             count = 0 ;
         }
             
+    @Override
         public boolean empty() {
             return root == null;
          }
         
+    @Override
      public int size() {
         return count; 
      }
      
+    @Override
     public boolean findKey(K key) {
     BSTNode<K,T> p = root;
 
@@ -62,7 +65,8 @@ public class BST<K extends Comparable<K>, T> implements IBST<K,T> {
       }
       
         
-public boolean insert(K key, T data) {
+    @Override
+    public boolean insert(K key, T data) {
 
     if (root == null) {
         current = root = new BSTNode<K, T>(key, data);
@@ -167,8 +171,9 @@ private BSTNode<K,T> findMin(BSTNode<K,T> node) {
     return findMin(node.left);
 }
 
-public LinkedList<T> inOrder() {
-    LinkedList<T> result = new LinkedList<T>();
+    @Override
+    public LinkedList<T> inOrder() {
+    LinkedList<T> result = new LinkedList<>();
     inOrder(root, result);
     return result;
 }
@@ -182,7 +187,8 @@ private void inOrder(BSTNode<K,T> node, LinkedList<T> result) {
     inOrder(node.right, result);
 }
 
-public LinkedList<T> rangeSearch(K low, K high) {
+    @Override
+    public LinkedList<T> rangeSearch(K low, K high) {
     LinkedList<T> result = new LinkedList<T>();
     private_rangeSearch(root, low, high, result);
     return result;

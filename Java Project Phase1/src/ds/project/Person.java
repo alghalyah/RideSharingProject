@@ -11,17 +11,16 @@ import ds.project.IRide;
  * @author alghalyah
  */
  abstract class Person implements IPerson {
+     
     private String name;
     private String phoneNumber;
     private final int id;
-    private LinkedList<IRide> rideHistory;
+    private IBST<ITimeSlot> IRide> schedule = new BST<ITimeSlot, IRide>();
     
-    public Person(int id) {
+    public Person(int id, String name , String phoneNumber ) {
         this.id =id;
-        name = "";
-        phoneNumber = "";
-        rideHistory = new LinkedList<IRide>();
-
+        this.name = name;
+        setPhoneNumber(phoneNumber);
     }
     
     public int getId() {
@@ -32,17 +31,11 @@ import ds.project.IRide;
         return name;
     }
 
-    
-    public void setName(String name) {
-        this.name = name;
-    }
         
     public String getPhoneNumber() {
         return phoneNumber;
     }
-
-    
-    
+ 
         
   public void setPhoneNumber(String phoneNumber) {
     if (phoneNumber == null || phoneNumber.length() != 10)
@@ -60,12 +53,11 @@ import ds.project.IRide;
     this.phoneNumber = phoneNumber;
 }
  
+ public IBST<ITimeSlot, IRide> getSchedule() {
+     return schedule;
+ }
+
            
-    
-    
-    public LinkedList<IRide> getRideHistory() {
-        return rideHistory;
-    }
     
  @Override   
     public abstract String toString();
