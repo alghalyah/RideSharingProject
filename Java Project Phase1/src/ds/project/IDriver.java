@@ -20,20 +20,11 @@ public interface IDriver extends IPerson, Comparable<IDriver> {
      * in the system; enforcing that uniqueness is the responsibility of
      * IDriverList/IRideSharingSystem when a driver is added.
      */
-    void setVehiclePlate(String vehiclePlate);
-
-    //return the driver's vehicle type.
-    VehicleType getVehicleType();
-
-    //Sets the driver's vehicle type.
-    void setVehicleType(VehicleType vehicleType);
-
-    /**
-     * Compares this driver with another driver based on driver ID.
-     * Returns a negative integer, zero, or a positive integer as this
-     * driver's ID is less than, equal to, or greater than the other
-     * driver's ID. This ordering must be consistent with equality by ID.
-     */
+    
     @Override
     int compareTo(IDriver other);
+    
+    
+    VehicleType getVehicleType();
+   
 }

@@ -14,7 +14,7 @@ public class JavaProjectPhase1 {
     
         
         public static Scanner input = new Scanner (System.in);
-    public static IRideSharingSystem rideSharingSystem = new RideSharingSystem();
+    public static IRideSharingSystem rideSharingSystem = new RideSharingSystemOld();
    
     public static void main(String[] args) {
         // TODO code application logic here

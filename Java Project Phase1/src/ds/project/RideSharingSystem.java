@@ -1,867 +1,386 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package ds.project;
 
-/**
- *
- * @author Layan
- */
+
 public class RideSharingSystem implements IRideSharingSystem {
-    
-   private RiderList riders;
-   
-   //Store drivers using their IDs as keys
-   private IBST <Integer , IDriver> driversById;
-   
-   //Store drivers using their vehicle plates as keys
-   private IBST <String , IDriver> driversByPlate;
-   
-   //use nested BST because drivers can have the same vehicle type
-   private IBST<VehicleType , IBST < Integer ,IDriver>> driversByVehicleType;
-   
-   private RideList rides;
-   
-   
-   public RideSharingSystem() {
-       riders = new RiderList();
-       
-       
-       //initialize the three driver BST indexes
-       driversById = new BST<Integer , IDriver >();
-       driversByPlate=new BST<String ,IDriver>();
-       driversByVehicleType= new BST <VehicleType , IBST<Integer ,IDriver>>();
-       
-       rides = new RideList();   
-       
-   }
-    
-   
-   
-   
+    // Rider indexes
+    private IBST<Integer, IRider> ridersById;
+    private IBST<String, IBST<Integer, IRider>> ridersByName;
+    private IBST<String, IBST<Integer, IRider>> ridersByHomeCity;
+
+    // Driver indexes
+    private IBST<Integer, IDriver> driversById;
+    private IBST<String, IDriver> driversByPlate;
+    private IBST<VehicleType, IBST<Integer, IDriver>> driversByVehicleType;
+
+    public RideSharingSystem() {
+        ridersById = new BST<Integer, IRider>();
+        ridersByName = new BST<String, IBST<Integer, IRider>>();
+        ridersByHomeCity = new BST<String, IBST<Integer, IRider>>();
+        driversById = new BST<Integer, IDriver>();
+        driversByPlate = new BST<String, IDriver>();
+        driversByVehicleType = new BST<VehicleType, IBST<Integer, IDriver>>();
+    }
+
+    // --------------------------- CSV loading ---------------------------
     @Override
-  public boolean addRider(IRider rider) {
-      return riders.add(rider);
-  } 
-     @Override
-    public IRider searchRiderById(int riderId){
-        return riders.findById(riderId);
-    }
-    
-    
-     @Override
-    public IRider searchRiderByEmail( String email ){
-        return riders.findByEmail(email);
-        
-    }
-    
-     @Override
-    public LinkedList <IRider> searchRidersByName ( String fullName){
-        return riders.findByName(fullName);
-       
-    }
-    
-     @Override
-    
-    public LinkedList <IRider> searchRidersByHomeCity ( String homeCity){
-      return riders.findByHomeCity(homeCity);
-    }
-    
-   
-      @Override
-      public LinkedList <IRider> getAllRiders() {
-          return riders.getAll();
-      }
-    
-    
-      
-     @Override
-    public boolean addDriver( IDriver driver){
-        
-        
-        //First and Second BSTs : check for duplicates
-        if(driversById.findKey(driver.getId()) || driversByPlate.findKey(driver.getVehiclePlate())){
-            return false ;
+    public int loadRidersFromCSV(String ridersFilePath) {
+        int riderCount = 0;
+        try (java.io.BufferedReader br = new java.io.BufferedReader(
+                new java.io.FileReader(ridersFilePath))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                try {
+                    String[] parts = line.split(",");
+                    int id = Integer.parseInt(parts[0].trim());
+                    String name = parts[1].trim();
+                    String email = parts[2].trim();
+                    String phoneNumber = parts[3].trim();
+                    String homeCity = parts[4].trim();
+                    IRider rider = new Rider(id, name, email, phoneNumber, homeCity);
+                    if (addRider(rider)) {
+                        riderCount++;
+                    }
+                } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+                    // Skip invalid records
+                }
+            }
+            return riderCount;
+        } catch (java.io.IOException e) {
+            return -1;
         }
-        
-        // First BST : if no duplicates found , Insert the driver using ID
-        driversById.insert(driver.getId(), driver);
-        
-        // Second BST : Insert the driver using vehicle plate
-        driversByPlate.insert(driver.getVehiclePlate(), driver );
-        
-        
-        // Third BST: Get the driver vehicle type
-        VehicleType Type = driver.getVehicleType();
-        
-        
-        
-        // Third BST : Check if the vehicle does not exist
-        if (!driversByVehicleType.findKey(Type)){
-            
-            
-            // Create a new inner BST
-            driversByVehicleType.insert( Type , new BST < Integer , IDriver>());
-        }
-        
-        // Third BST : Find the vehicle type
-        driversByVehicleType.findKey(Type);
-        
-        // Third BST : Insert the driver into the inner BST
-        driversByVehicleType.retrieve().insert( driver.getId(), driver);
-        return true; }
-        
-        
-    
-    
-    
-      
-        @Override
-        public IDriver searchDriverById(int driverId){
-            
-            //First BST : Search for the driver using ID
-            if(driversById.findKey(driverId)){
-                return driversById.retrieve(); } 
-            
-            
-            //Driver not found 
-            return null;
-        }
-            
-            
-    
-         @Override
-    public IDriver searchDriverByVehiclePlate ( String vehiclePlate){
-       
-        
-        //second BST : Search for the driver using vehicle plate
-        if(driversByPlate.findKey(vehiclePlate)){
-            return driversByPlate.retrieve();}
-        
-        //Driver not found 
-        return null; 
-    }
-        
-    
-    
-     @Override
-    public LinkedList<IDriver> getAllDrivers() {
-
-        //First BST : return all drivers sorted by ID
-        return driversById.inOrder();
-    }
-    
-    
-    //return the available drivers of the requested vehicle type
-    // with no overlapping rides during the given time slot
-    
-    public LinkedList<IDriver> findAvailableDrivers(
-        ITimeSlot timeSlot, VehicleType vehicleType) {
-
-    // Get drivers of the requested vehicle type
-    LinkedList<IDriver> drivers =
-        searchDriversByVehicleType(vehicleType);
-
-    // Create a list for available drivers
-    LinkedList<IDriver> available = new LinkedList<>();
-
-    if (drivers.empty())
-        return available;
-
-    drivers.findfirst();
-
-    while (true) {
-
-        IDriver driver = drivers.retrieve();
-
-        // Check if the driver is available
-        if (!driver.getSchedule().findKey(timeSlot)) {
-            available.insert(driver);
-        }
-
-        // Stop at the last driver
-        if (drivers.last())
-            break;
-
-        drivers.findnext();
-    }
-
-    return available;
-}
-    
-    
-    
-    
-    
-
-    @Override
-    public LinkedList<IDriver> searchDriversByVehicleType(VehicleType vehicleType) {
-
-        //Third BST: Search for the vehicle type
-        if (driversByVehicleType.findKey(vehicleType)) {
-
-            // return all drivers from the inner BST
-            return driversByVehicleType.retrieve().inOrder();
-
-        }
-
-        //Vehicle type not found (returns empty list )
-        return new LinkedList<IDriver>();
-    }
-
-    
-
-
-
-
- @Override
-    public LinkedList<IRide> searchRidesByPickupLocation(String pickupLocation) {
-        return rides.findByPickupLocation(pickupLocation);
     }
 
     @Override
-    public LinkedList<IRide> searchRidesByRiderName(String riderName) {
-        return rides.findByRiderName(riderName);
+    public int loadDriversFromCSV(String driversFilePath) {
+        int driverCount = 0;
+        try (java.io.BufferedReader br = new java.io.BufferedReader(
+                new java.io.FileReader(driversFilePath))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                try {
+                    String[] parts = line.split(",");
+                    int id = Integer.parseInt(parts[0].trim());
+                    Driver driver = new Driver(id, parts[1].trim(), parts[2].trim(),
+                            parts[3].trim(), VehicleType.valueOf(parts[4].trim()));
+                    // Count only drivers successfully added to all three indexes
+                    if (addDriver(driver)) {
+                        driverCount++;
+                    }
+                } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+                    // Skip invalid records
+                }
+            }
+            return driverCount;
+        } catch (java.io.IOException e) {
+            return -1;
+        }
+    }
+
+    // ------------------------------ Riders ------------------------------
+    @Override
+    public boolean addRider(IRider rider) {
+        if (rider == null || ridersById.findKey(rider.getId())) {
+            return false;
+        }
+        // Insert the rider into all three rider indexes
+        ridersById.insert(rider.getId(), rider);
+        addToNestedIndex(ridersByName, rider.getName(), rider.getId(), rider);
+        addToNestedIndex(ridersByHomeCity, rider.getHomeCity(), rider.getId(), rider);
+        return true;
     }
 
     @Override
-    public LinkedList<IRide> getAllRidesAlphabetically() {
-        return rides.getAllAlphabetically();
+    public IRider searchRiderById(int riderId) {
+        if (ridersById.findKey(riderId)) {
+            return ridersById.retrieve();
+        }
+        return null;
+    }
+
+    @Override
+    public LinkedList<IRider> searchRidersByName(String fullName) {
+        if (ridersByName.findKey(fullName)) {
+            return ridersByName.retrieve().inOrder();
+        }
+        return new LinkedList<IRider>();
+    }
+
+    @Override
+    public LinkedList<IRider> searchRidersByHomeCity(String homeCity) {
+        if (ridersByHomeCity.findKey(homeCity)) {
+            return ridersByHomeCity.retrieve().inOrder();
+        }
+        return new LinkedList<IRider>();
+    }
+
+    @Override
+    public LinkedList<IRider> getAllRiders() {
+        return ridersById.inOrder();
     }
 
     @Override
     public boolean removeRider(int riderId) {
-
         IRider rider = searchRiderById(riderId);
-
-        //we check if the rider exists ,otherwise false
         if (rider == null) {
             return false;
         }
-    
-
-    LinkedList<IRide> allRides = rides.getAllAlphabetically();
-
-     //Check if there are rides to process
-     if (!allRides.empty()) {
-         allRides.findfirst();
-
-         //Check each ride
-         while (true) {
-             IRide ride = allRides.retrieve();
-
-             //Remove private ride of this rider
-             if (ride instanceof PrivateRide && ride.hasRider(riderId)) {
-                 rides.removeRideById(ride.getRideId());
-             } //Remove rider from shared ride
-             else if (ride instanceof SharedRide && ride.hasRider(riderId)) {
-                 SharedRide shared = (SharedRide) ride;
-
-                 LinkedList<IRider> participants = shared.getParticipants();
-                 //Check shared ride participants
-                 if (!participants.empty()) {
-                     participants.findfirst();
-
-                     //Find and remove the rider
-                     while (true) {
-                         if (participants.retrieve().getId() == riderId) {
-                             participants.remove();
-                             break;
-                         }
-                         if (participants.last()) {
-                             break;
-                         }
-
-                         participants.findnext();
-                     }
-
-                     //Remove shared ride if it has no participants
-                     if (participants.empty()) {
-                         rides.removeRideById(ride.getRideId());
-                     }
-
-                 }
-             }
-
-             if (allRides.last()) {
-                 break;
-             }
-
-             allRides.findnext();
-
-         }
-     }
-
-         //remove rider fom rifer list
-         riders.removeById(riderId);
-     
-         return true;
-     }
-
- 
- @Override
- public boolean removeDriver(int driverId){
-     
-     //Check if the driver exists
-     IDriver driver = searchDriverById(driverId);
-     if(driver == null){
-         return false; 
-     }
-     
-     LinkedList<IRide> allRides = rides.getAllAlphabetically();
-             
-           //Check if there are rides to process
-             if(!allRides.empty()){
-                 allRides.findfirst();
-                
-                 
-                 
-                 //Check each ride
-                 while(true){
-                     IRide ride =allRides.retrieve();
-                     
-                     
-                  //Remove rides assigned to this driver
-                  if(ride.getDriver()!=null &&
-                          ride.getDriver().getId()==driverId){
-                      
-                     //Remove the ride from all indexes and schedules
-                     cancelRide(ride.getRideId());
-                  }
-                     
-                     if(allRides.last()){
-                         break;
-                     }
-                     
-                     allRides.findnext();
-               
-            }
-        }
-
-        // First BST : remove the driver using ID
-        driversById.removeKey(driverId);
-
-        // Second BST : remover the driver using vehicle plate
-        driversByPlate.removeKey(driver.getVehiclePlate());
-
-        // Third BST : Find the vehicle type
-        VehicleType type = driver.getVehicleType();
-        if (driversByVehicleType.findKey(type)) {
-
-            // Get the inner BST
-            IBST<Integer, IDriver> inner = driversByVehicleType.retrieve();
-
-            //Remove the driver from the inner BST
-            inner.removeKey(driverId);
-
-            //Remove the vehicle type if its inner is empty
-            if (inner.empty()) {
-                driversByVehicleType.removeKey(type);
-            }
-
-        }
-
-        return true;
-
-    }
-
-    @Override
-    public boolean loadRidersFromCSV(String ridersFilePath) {
-        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(ridersFilePath))) {
-
-            String line;
-
-            while ((line = br.readLine()) != null) {
-                String[] parts = line.split(",");
-                int id = Integer.parseInt(parts[0].trim());
-                Rider r = new Rider(id);
-                r.setName(parts[1].trim());
-                r.setEmail(parts[2].trim());
-                r.setPhoneNumber(parts[3].trim());
-                r.setHomeCity(parts[4].trim());
-
-                addRider(r);
-
-            }
-
-            return true;
-        } catch (java.io.IOException e) {
-            return false;
-
-         }
-     }
-     
-
-     @Override
-     public boolean loadDriversFromCSV
-     (String driversFilePath){
-     
-        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(driversFilePath))) {
-
-             String line;
-             while ((line = br.readLine()) != null) {
-                 String[] parts = line.split(",");
-
-                 int id = Integer.parseInt(parts[0].trim());
-                 
-                 
-                 
-                 
-                 Driver d = new Driver(id , parts[1].trim(), parts[2].trim(), 
-                 parts[3].trim() , 
-                         VehicleType.valueOf(parts[4].trim()));
-                         
-                 
-                 
-                 //Add the driver to the three BSTs
-               
-                 addDriver(d);
-
-             }
-
-             return true;
-
-         } catch (java.io.IOException e) {
-             return false;
-
-        }
-    }
-
-    @Override
-    public boolean loadRidesFromCSV(String ridesFilePath) {
-        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(ridesFilePath))) {
-
-            String line;
-            while ((line = br.readLine()) != null) {
-                String[] parts = line.split(",");
-                String type = parts[0].trim();
-                String pickupLocation = parts[1].trim();
-                String pickupTimeText = parts[2].trim();
-                String dropoffTimeText = parts[3].trim();
-                String dropoffLocation = parts[4].trim();
-                int driverId = Integer.parseInt(parts[5].trim());
-                String ridersText = parts[6].trim();
-
-                String[] p = pickupTimeText.split("[/ :]+");
-                IDateTime pickupTime = new DateTime(
-                        Integer.parseInt(p[2]),
-                        Integer.parseInt(p[0]),
-                        Integer.parseInt(p[1]),
-                        Integer.parseInt(p[3]),
-                        Integer.parseInt(p[4])
-                );
-
-                String[] d = dropoffTimeText.split("[/ :]+");
-                IDateTime dropoffTime = new DateTime(
-                        Integer.parseInt(d[2]),
-                        Integer.parseInt(d[0]),
-                        Integer.parseInt(d[1]),
-                        Integer.parseInt(d[3]),
-                        Integer.parseInt(d[4])
-                );
-                IDriver driver = searchDriverById(driverId);
-
-                //Invalid time range
-                if (pickupTime.compareTo(dropoffTime) >= 0) {
-                    return false;
-                }
-                if (type.equals("PRIVATE")) {
-                    int riderId = Integer.parseInt(ridersText);
-                    IRider rider = searchRiderById(riderId);
-
-                    if (driver == null || rider == null) {
+        // Copy the rider's rides before modifying schedules
+        LinkedList<IRide> myRides = rider.getSchedule().inOrder();
+        if (!myRides.empty()) {
+            myRides.findfirst();
+            while (true) {
+                IRide ride = myRides.retrieve();
+                if (ride instanceof IPrivateRide) {
+                    if (!cancelRide(ride.getRideId())) {
                         return false;
                     }
-
-                    //Check for overlapping rides
-        LinkedList<IRide> allRides = rides.getAllAlphabetically();
-        if (!allRides.empty()) {
-            allRides.findfirst();
-
-
-           while(true){
-               IRide existingRide = allRides.retrieve();
-               
-               
-               
-               boolean overlap = pickupTime.compareTo(existingRide.getDropoffTime())< 0 && 
-                       dropoffTime.compareTo(existingRide.getPickupTime())>0;
-               
-               if (overlap){
-                   
-                   
-                //Rider schedule conflict    
-                   if(existingRide.hasRider(riderId))
-                       return false;
-                   
-                   //Driver schedule conflict
-                   if(existingRide.getDriver()!=null &&
-                           existingRide.getDriver().getId() == driverId)
-                       return false; }
-                  
-                   
-                   if(allRides.last())
-                   break;
-                  
-                   allRides.findnext();
-           }
-           }
-                   
-               
-           PrivateRide ride = new PrivateRide(
-           pickupLocation, pickupTime , dropoffTime,dropoffLocation,driver,rider);
-           if(!rides.addRide(ride))
-               return false;
-}
-       else if (type.equals("SHARED")){
-           if(driver==null)
-               return false;
-           
-           SharedRide ride = new SharedRide(pickupLocation, pickupTime , dropoffTime,dropoffLocation,driver);
-
-                     String[] riderIds = ridersText.split(";");
-                     
-                     for(int i=0 ;i< riderIds.length; i++){
-                          int riderId = Integer.parseInt(riderIds[i].trim());
-                     IRider rider = searchRiderById(riderId);
-                     
-                     if( !ride.addParticipant(rider))
-                         return false;
-                     }
-                     
-                     
-                 //Check for ovrlapping rides
-                 LinkedList<IRide> sharedAllRides = rides.getAllAlphabetically();
-                     
-                     if(!sharedAllRides.empty()){
-                         sharedAllRides.findfirst();
-                         
-                         while(true){
-                             IRide existingRide = sharedAllRides.retrieve();
-                             
-                             
-                        boolean overlap = pickupTime.compareTo(existingRide.getDropoffTime())< 0 && 
-                       dropoffTime.compareTo(existingRide.getPickupTime())>0;
-                        
-                             if(overlap){
-                             
-                                 //Rider schedule conflict
-                                 for(int i = 0; i<riderIds.length;i++){
-                                     int riderId = Integer.parseInt(riderIds[i].trim());
-                                     
-                                     if(existingRide.hasRider(riderId))
-                             return false; }
-                                 
-                                 
-                                 //Driver schedule conflict
-                                 if(existingRide.getDriver()!=null &&
-                                         existingRide.getDriver().getId() ==driverId)
-                                     return false ; }
-                                         
-                                 if(sharedAllRides.last())
-                                 break;
-                                 
-                                 sharedAllRides.findnext(); }}
-                                
-                                 
-                     
-                     
-                     
-       if(!rides.addRide(ride))
-           return false; }}
-return true; 
-   }catch(java.io.IOException e){
-       return false;}}
-
-@Override
-
-public LinkedList<IRider> getSharedRideParticipants(String pickupLocation) {
-  LinkedList<IRider> result = new  LinkedList<IRider>();   
- LinkedList<IRide> found = rides.findByPickupLocation(pickupLocation);
- 
-
-if (found.empty())
-    return result;
-
-
-found.findfirst();
-while(true){
-    
-    IRide ride = found.retrieve();
-    if( ride instanceof SharedRide){
-        SharedRide shared = (SharedRide) ride;
-         LinkedList<IRider> ridersList = shared.getParticipants();
-         if(!ridersList.empty()){
-             ridersList.findfirst();
-             while(true){
-                 IRider rider = ridersList.retrieve();
-                 boolean exists = false;
-                 if(!result.empty()){
-                     result.findfirst();
-                     
-                     while(true){
-                         if(result.retrieve().getId()==rider.getId()){
-                             exists = true;
-                             break;}
-                         if(result.last())
-                             break;
-                         result.findnext();
-                         }
-                     }
-                 if(!exists)
-                     result.insert(rider);
-                 
-                 if(ridersList.last())
-                     break;
-                 
-                 ridersList.findnext();
-                 }
-             }
-    }
-         if(found.last())
-                 break;
-    
-         found.findnext();
-}
-    return result;
-         }
-    
-
-@Override
-public boolean schedulePrivateRide(
-String piuckupLocation ,
-IDateTime pickupTime ,
-IDateTime dropoffTime,
-String dropoffLocation,
-int riderId,
-int driverId){
-    
-    
-    IRider rider = searchRiderById(riderId);
-    if (rider == null) {
-        return false;
+                } else if (ride instanceof ISharedRide) {
+                    ISharedRide shared = (ISharedRide) ride;
+                    shared.removeParticipantById(riderId);
+                    rider.getSchedule().removeKey(ride.getTimeSlot());
+                    if (shared.isEmpty() && !cancelRide(ride.getRideId())) {
+                        return false;
+                    }
+                }
+                if (myRides.last()) {
+                    break;
+                }
+                myRides.findnext();
+            }
+        }
+        // Remove the rider from the three rider indexes
+        ridersById.removeKey(riderId);
+        removeFromNestedIndex(ridersByName, rider.getName(), riderId);
+        removeFromNestedIndex(ridersByHomeCity, rider.getHomeCity(), riderId);
+        return true;
     }
 
-    IDriver driver = searchDriverById(driverId);
-    if (driver == null) {
-        return false;
-    }
-
-    //Invalid time range
-    if (pickupTime.compareTo(dropoffTime) >= 0) {
-        return false;
-    }
-
-    LinkedList<IRide> allRides = rides.getAllAlphabetically();
-    
-    if(!allRides.empty()) {
-    allRides.findfirst();
-    
-    while(true){
-        IRide ride = allRides.retrieve();
-         boolean overlap = pickupTime.compareTo(ride.getDropoffTime())<0 && 
-                 dropoffTime.compareTo(ride.getPickupTime())>0 ;
-         
-         if(overlap){
-             
-             //Rider schedule conflict
-             if(ride.hasRider(riderId))
-                 return false;
-             
-             //driver schedule conflict
-             if(ride.getDriver()!= null  && ride.getDriver().getId()==driverId)
-             return false;
-         }
-             
-             if(allRides.last())
-                 break;
-             
-             allRides.findnext();
-    }
-    }
-    
-    PrivateRide newRide = new PrivateRide(
-      piuckupLocation ,
-      pickupTime ,
-      dropoffTime,
-      dropoffLocation,   
-       driver, rider);
-            
-            
-         return rides.addRide(newRide);
-}
-            
-
+    // ------------------------------ Drivers -----------------------------
     @Override
-    public boolean scheduleSharedRide(
-            String pickupLocation, IDateTime pickupTime,
-            IDateTime dropoffTime,
-            String dropoffLocation,
-            int[] riderIds,
-            int driverId) {
-
-    
-
-
-    //check existece of driver
-    IDriver driver = searchDriverById(driverId);
-    if (driver == null) {
-        return false;
-    }
-    
-    
-    //invalid time range
-    if (pickupTime.compareTo(dropoffTime) >= 0) {
-        return false;
-    }
-
-//check existence of rider
-    if (riderIds == null || riderIds.length == 0) {
-        return false;
-    }
-
-    for (int i = 0; i < riderIds.length; i++) {
-        IRider rider = searchRiderById(riderIds[i]);
-
-        if (rider == null) {
+    public boolean addDriver(IDriver driver) {
+        if (driver == null) {
             return false;
         }
+        // First and second BSTs: check for duplicates
+        if (driversById.findKey(driver.getId())
+                || driversByPlate.findKey(driver.getVehiclePlate())) {
+            return false;
+        }
+        // First BST: insert the driver using ID
+        driversById.insert(driver.getId(), driver);
+        // Second BST: insert the driver using vehicle plate
+        driversByPlate.insert(driver.getVehiclePlate(), driver);
+        // Third BST: find or create the inner BST for the vehicle type
+        VehicleType type = driver.getVehicleType();
+        if (!driversByVehicleType.findKey(type)) {
+            driversByVehicleType.insert(type, new BST<Integer, IDriver>());
+        }
+        driversByVehicleType.findKey(type);
+        driversByVehicleType.retrieve().insert(driver.getId(), driver);
+        return true;
     }
 
-        // check for overlapping rides
-        LinkedList<IRide> allRides = rides.getAllAlphabetically();
+    @Override
+    public IDriver searchDriverById(int driverId) {
+        // First BST: search for the driver using ID
+        if (driversById.findKey(driverId)) {
+            return driversById.retrieve();
+        }
+        return null;
+    }
 
+   
+    public IDriver searchDriverByVehiclePlate(String vehiclePlate) {
+        // Second BST: search for the driver using vehicle plate
+        if (driversByPlate.findKey(vehiclePlate)) {
+            return driversByPlate.retrieve();
+        }
+        return null;
+    }
+
+    @Override
+    public LinkedList<IDriver> searchDriversByVehicleType(VehicleType vehicleType) {
+        // Third BST: search for the vehicle type
+        if (driversByVehicleType.findKey(vehicleType)) {
+            // Return all drivers from the inner BST, sorted by ID
+            return driversByVehicleType.retrieve().inOrder();
+        }
+        return new LinkedList<IDriver>();
+    }
+
+    @Override
+    public LinkedList<IDriver> getAllDrivers() {
+        // First BST: return all drivers sorted by ID
+        return driversById.inOrder();
+    }
+
+    @Override
+    public LinkedList<IDriver> findAvailableDrivers(
+            ITimeSlot timeSlot, VehicleType vehicleType) {
+        // Get drivers of the requested vehicle type, sorted by ID
+        LinkedList<IDriver> drivers = searchDriversByVehicleType(vehicleType);
+        LinkedList<IDriver> available = new LinkedList<IDriver>();
+        if (drivers.empty()) {
+            return available;
+        }
+        drivers.findfirst();
+        while (true) {
+            IDriver driver = drivers.retrieve();
+            // Check for overlapping rides in the driver's schedule
+            if (!driver.getSchedule().findKey(timeSlot)) {
+                available.insert(driver);
+            }
+            if (drivers.last()) {
+                break;
+            }
+            drivers.findnext();
+        }
+        return available;
+    }
+
+    @Override
+    public boolean removeDriver(int driverId) {
+        // Check if the driver exists
+        IDriver driver = searchDriverById(driverId);
+        if (driver == null) {
+            return false;
+        }
+        // Copy the driver's rides before modifying the schedule
+        LinkedList<IRide> allRides = driver.getSchedule().inOrder();
         if (!allRides.empty()) {
             allRides.findfirst();
             while (true) {
                 IRide ride = allRides.retrieve();
-
-                boolean overlap = pickupTime.compareTo(ride.getDropoffTime()) < 0
-                        && dropoffTime.compareTo(ride.getPickupTime()) > 0;
-
-                if (overlap) {
-
-                    //Rider schedule conflict
-                    for (int i = 0; i < riderIds.length; i++) {
-                        if (ride.hasRider(riderIds[i])) {
-                            return false;
-                        }
-                    }
-                    //Driver schedule conflict
-                    if (ride.getDriver() != null && ride.getDriver().getId() == driverId)
-       return false;
-           
-       }
-       
-       
-       if(allRides.last())
-           break;
-       
-       allRides.findnext();
-       }
-       }
-        
-    SharedRide newRide = new SharedRide(
-    pickupLocation,
-            pickupTime,
-            dropoffTime,
-            dropoffLocation,
-            driver);
-    
-    
-    //Add riders to shared ride
-    for( int i =0 ; i<riderIds.length; i++){
-        IRider rider = searchRiderById(riderIds[i]);
-                
-           if(!newRide.addParticipant(rider))     
-             return false;   
-                
-    }
-    return rides.addRide(newRide);
-                
-                    
-                
-    }  
+                // Remove the ride from all indexes and schedules
+                if (!cancelRide(ride.getRideId())) {
+                    return false;
+                }
+                if (allRides.last()) {
+                    break;
+                }
+                allRides.findnext();
+            }
+        }
+        // First BST: remove the driver using ID
+        driversById.removeKey(driverId);
+        // Second BST: remove the driver using vehicle plate
+        driversByPlate.removeKey(driver.getVehiclePlate());
+        // Third BST: find the vehicle type
+        VehicleType type = driver.getVehicleType();
+        if (driversByVehicleType.findKey(type)) {
+            IBST<Integer, IDriver> inner = driversByVehicleType.retrieve();
+            // Remove the driver from the inner BST
+            inner.removeKey(driverId);
+            // Remove the vehicle type if its inner BST is empty
+            if (inner.empty()) {
+                driversByVehicleType.removeKey(type);
+            }
+        }
+        return true;
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-         
-            
-            
-            
+    // ------------------------------- Rides ------------------------------
     
-    
-                
-     
-        
-        
-       
-            
-            
-            
-            
-    
-    
-    
-    
-    
-   
+    @Override
+    public int loadRidesFromCSV(String ridesFilePath) {
+        throw new UnsupportedOperationException("TODO: Phase 2 ride CSV loading");
+    }
 
+    @Override
+    public int schedulePrivateRide(String pickupLocation, String dropoffLocation,
+            ITimeSlot timeSlot, int riderId, int driverId) {
+        throw new UnsupportedOperationException("TODO: Phase 2 private ride scheduling");
+    }
 
+    @Override
+    public int scheduleSharedRide(String pickupLocation, String dropoffLocation,
+            ITimeSlot timeSlot, int[] riderIds, int driverId) {
+        throw new UnsupportedOperationException("TODO: Phase 2 shared ride scheduling");
+    }
 
+    @Override
+    public boolean cancelRide(int rideId) {
+        throw new UnsupportedOperationException("TODO: Phase 2 ride cancellation");
+    }
 
+    @Override
+    public LinkedList<IRide> searchRidesByPickupLocation(String pickupLocation) {
+        throw new UnsupportedOperationException("TODO: Phase 2 pickup-location index");
+    }
 
+    @Override
+    public LinkedList<IRide> searchRidesByRiderName(String riderName) {
+        throw new UnsupportedOperationException("TODO: Phase 2 rider schedule search");
+    }
 
+    @Override
+    public LinkedList<IRider> getSharedRideParticipants(int rideId) {
+        throw new UnsupportedOperationException("TODO: Phase 2 shared ride participants");
+    }
 
+    @Override
+    public LinkedList<IRide> getAllRidesAlphabetically() {
+        throw new UnsupportedOperationException("TODO: Phase 2 alphabetical ride search");
+    }
 
+    @Override
+    public LinkedList<IRide> searchRidesByPickupTimeRange(IDateTime from, IDateTime to) {
+        throw new UnsupportedOperationException("TODO: Phase 2 pickup-time index");
+    }
 
+    // -------------------------- Tree statistics -------------------------
+    @Override
+    public int nbKeyCompRiderById(int riderId) {
+        // TODO: Verify the exact nbKeyComp signature in IBST.java.
+        throw new UnsupportedOperationException("TODO: verify IBST.nbKeyComp");
+    }
 
+    @Override
+    public int indexSize(IndexName index) {
+        switch (index) {
+            case RIDERS_BY_ID: return ridersById.size();
+            case RIDERS_BY_NAME: return ridersByName.size();
+            case RIDERS_BY_HOME_CITY: return ridersByHomeCity.size();
+            case DRIVERS_BY_ID: return driversById.size();
+            case DRIVERS_BY_PLATE: return driversByPlate.size();
+            case DRIVERS_BY_VEHICLE_TYPE: return driversByVehicleType.size();
+            default: throw new UnsupportedOperationException("TODO: ride index size");
+        }
+    }
 
+    @Override
+    public int indexHeight(IndexName index) {
+        switch (index) {
+            case RIDERS_BY_ID: return ridersById.height();
+            case RIDERS_BY_NAME: return ridersByName.height();
+            case RIDERS_BY_HOME_CITY: return ridersByHomeCity.height();
+            case DRIVERS_BY_ID: return driversById.height();
+            case DRIVERS_BY_PLATE: return driversByPlate.height();
+            case DRIVERS_BY_VEHICLE_TYPE: return driversByVehicleType.height();
+            default: throw new UnsupportedOperationException("TODO: ride index height");
+        }
+    }
 
+    // ------------------------------ Helpers -----------------------------
+    private <K extends Comparable<K>, T> void addToNestedIndex(
+            IBST<K, IBST<Integer, T>> index, K key, int id, T obj) {
+        if (index.findKey(key)) {
+            index.retrieve().insert(id, obj);
+        } else {
+            IBST<Integer, T> inner = new BST<Integer, T>();
+            inner.insert(id, obj);
+            index.insert(key, inner);
+        }
+    }
 
-
-
-
-
-
-
-   
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    private <K extends Comparable<K>, T> void removeFromNestedIndex(
+            IBST<K, IBST<Integer, T>> index, K key, int id) {
+        if (index.findKey(key)) {
+            IBST<Integer, T> inner = index.retrieve();
+            inner.removeKey(id);
+            if (inner.empty()) {
+                index.removeKey(key);
+            }
+        }
+    }
+}
