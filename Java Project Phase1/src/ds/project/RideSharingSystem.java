@@ -11,6 +11,14 @@ public class RideSharingSystem implements IRideSharingSystem {
     private IBST<Integer, IDriver> driversById;
     private IBST<String, IDriver> driversByPlate;
     private IBST<VehicleType, IBST<Integer, IDriver>> driversByVehicleType;
+    
+    
+    
+    private final IBST<Integer, IRide> ridesById = new BST<>();
+private final IBST<String, IBST<Integer, IRide>> ridesByPickupLocation = new BST<>();
+private final IBST<IDateTime, IBST<Integer, IRide>> ridesByPickupTime = new BST<>();
+private int nextRideId = 1;
+
 
     public RideSharingSystem() {
         ridersById = new BST<Integer, IRider>();
@@ -283,45 +291,181 @@ public class RideSharingSystem implements IRideSharingSystem {
     
     @Override
     public int loadRidesFromCSV(String ridesFilePath) {
-        throw new UnsupportedOperationException("TODO: Phase 2 ride CSV loading");
-    }
+    int loaded = 0;
+    try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(ridesFilePath))) {
+        String line;
+        while ((line = br.readLine()) != null) {
+            try {
+                String[] a = line.split(",", -1);
+                if (a.length != 7) continue;
+                String[] start = a[2].trim().split("[/ :]+");
+                String[] end = a[3].trim().split("[/ :]+");
+                ITimeSlot slot = new TimeSlot(new DateTime(Integer.parseInt(start[2]), Integer.parseInt(start[0]), Integer.parseInt(start[1]), Integer.parseInt(start[3]), Integer.parseInt(start[4])),
+                    new DateTime(Integer.parseInt(end[2]), Integer.parseInt(end[0]), Integer.parseInt(end[1]), Integer.parseInt(end[3]), Integer.parseInt(end[4])));
+                int driver = Integer.parseInt(a[5].trim());
+                int id = -1;
+                if (a[0].trim().equals("PRIVATE")) id = schedulePrivateRide(a[1].trim(), a[4].trim(), slot, Integer.parseInt(a[6].trim()), driver);
+                else if (a[0].trim().equals("SHARED")) {
+                    String[] ids = a[6].split(";", -1);
+                    int[] riders = new int[ids.length];
+                    for (int i = 0; i < ids.length; i++) riders[i] = Integer.parseInt(ids[i].trim());
+                    id = scheduleSharedRide(a[1].trim(), a[4].trim(), slot, riders, driver);
+                }
+                if (id != -1) loaded++;
+            } catch (RuntimeException e) { /* Skip invalid record. */ }
+        }
+        return loaded;
+    } catch (java.io.IOException e) { return -1; }
+}
 
     @Override
-    public int schedulePrivateRide(String pickupLocation, String dropoffLocation,
-            ITimeSlot timeSlot, int riderId, int driverId) {
-        throw new UnsupportedOperationException("TODO: Phase 2 private ride scheduling");
-    }
+    public int schedulePrivateRide(String pickupLocation, String dropoffLocation, ITimeSlot timeSlot, int riderId, int driverId) {
+    IRider rider = searchRiderById(riderId);
+    IDriver driver = searchDriverById(driverId);
+    if (rider == null || driver == null || timeSlot == null || pickupLocation == null || pickupLocation.isEmpty()
+            || dropoffLocation == null || dropoffLocation.isEmpty()) return -1;
+    if (rider.getSchedule().findKey(timeSlot) || driver.getSchedule().findKey(timeSlot)) return -1;
+    int id = nextRideId;
+    IRide ride = new PrivateRide(id, pickupLocation, dropoffLocation, timeSlot, rider, driver);
+    ridesById.insert(id, ride);
+    addToNestedIndex(ridesByPickupLocation, pickupLocation, id, ride);
+    addToNestedIndex(ridesByPickupTime, timeSlot.getStart(), id, ride);
+    rider.getSchedule().insert(timeSlot, ride);
+    driver.getSchedule().insert(timeSlot, ride);
+    nextRideId++;
+    return id;
+}
+
+    
 
     @Override
-    public int scheduleSharedRide(String pickupLocation, String dropoffLocation,
-            ITimeSlot timeSlot, int[] riderIds, int driverId) {
-        throw new UnsupportedOperationException("TODO: Phase 2 shared ride scheduling");
+    public int scheduleSharedRide(String pickupLocation, String dropoffLocation, ITimeSlot timeSlot, int[] riderIds, int driverId) {
+    IDriver driver = searchDriverById(driverId);
+    if (driver == null || timeSlot == null || riderIds == null || riderIds.length < 2
+            || pickupLocation == null || pickupLocation.isEmpty() || dropoffLocation == null || dropoffLocation.isEmpty()) return -1;
+    if (driver.getSchedule().findKey(timeSlot)) return -1;
+    int id = nextRideId;
+    ISharedRide ride = new SharedRide(id, pickupLocation, dropoffLocation, timeSlot, driver);
+    for (int riderId : riderIds) {
+        IRider rider = searchRiderById(riderId);
+        if (rider == null || rider.getSchedule().findKey(timeSlot) || !ride.addParticipant(rider)) return -1;
     }
+ ridesById.insert(id, ride);
+    addToNestedIndex(ridesByPickupLocation, pickupLocation, id, ride);
+    addToNestedIndex(ridesByPickupTime, timeSlot.getStart(), id, ride);
+    driver.getSchedule().insert(timeSlot, ride);
+    LinkedList<IRider> people = ride.getParticipants();
+    people.findfirst();
+    while (true) {
+        people.retrieve().getSchedule().insert(timeSlot, ride);
+        if (people.last()) break;
+        people.findnext();
+    }
+    nextRideId++;
+    return id;
+}
 
+    
+    
+    
+    
+    
+    
+   
     @Override
     public boolean cancelRide(int rideId) {
-        throw new UnsupportedOperationException("TODO: Phase 2 ride cancellation");
+    if (!ridesById.findKey(rideId)) return false;
+    IRide ride = ridesById.retrieve();
+    ITimeSlot slot = ride.getTimeSlot();
+    ride.getDriver().getSchedule().removeKey(slot);
+    if (ride instanceof IPrivateRide) {
+        ((IPrivateRide) ride).getRider().getSchedule().removeKey(slot);
+    } else {
+        LinkedList<IRider> people = ((ISharedRide) ride).getParticipants();
+        if (!people.empty()) {
+            people.findfirst();
+            while (true) {
+                people.retrieve().getSchedule().removeKey(slot);
+                if (people.last()) break;
+                people.findnext();
+            }
+        }
     }
+    ridesById.removeKey(rideId);
+    removeFromNestedIndex(ridesByPickupLocation, ride.getPickupLocation(), rideId);
+    removeFromNestedIndex(ridesByPickupTime, slot.getStart(), rideId);
+    return true;
+}
+
 
     @Override
     public LinkedList<IRide> searchRidesByPickupLocation(String pickupLocation) {
-        throw new UnsupportedOperationException("TODO: Phase 2 pickup-location index");
-    }
+    if (pickupLocation != null && ridesByPickupLocation.findKey(pickupLocation))
+        return ridesByPickupLocation.retrieve().inOrder();
+    return new LinkedList<>();
+}
+
+    
 
     @Override
     public LinkedList<IRide> searchRidesByRiderName(String riderName) {
-        throw new UnsupportedOperationException("TODO: Phase 2 rider schedule search");
+    IBST<Integer, IRide> result = new BST<>();
+    if (riderName == null) return result.inOrder();
+    LinkedList<IRider> people = searchRidersByName(riderName);
+    if (!people.empty()) {
+        people.findfirst();
+        while (true) {
+            LinkedList<IRide> schedule = people.retrieve().getSchedule().inOrder();
+            if (!schedule.empty()) {
+                schedule.findfirst();
+                while (true) {
+                    IRide ride = schedule.retrieve();
+                    result.insert(ride.getRideId(), ride);
+                    if (schedule.last()) break;
+                    schedule.findnext();
+                }
+            }
+            if (people.last()) break;
+            people.findnext();
+        }
     }
+    return result.inOrder();
+}
+
+    
 
     @Override
     public LinkedList<IRider> getSharedRideParticipants(int rideId) {
-        throw new UnsupportedOperationException("TODO: Phase 2 shared ride participants");
-    }
+    if (ridesById.findKey(rideId) && ridesById.retrieve() instanceof ISharedRide)
+        return ((ISharedRide) ridesById.retrieve()).getParticipants();
+    return new LinkedList<>();
+}
+
 
     @Override
     public LinkedList<IRide> getAllRidesAlphabetically() {
-        throw new UnsupportedOperationException("TODO: Phase 2 alphabetical ride search");
+    LinkedList<IRide> result = new LinkedList<>();
+    LinkedList<IBST<Integer, IRide>> groups = ridesByPickupLocation.inOrder();
+    if (!groups.empty()) {
+        groups.findfirst();
+        while (true) {
+            LinkedList<IRide> group = groups.retrieve().inOrder();
+            if (!group.empty()) {
+                group.findfirst();
+                while (true) {
+                    result.insert(group.retrieve());
+                    if (group.last()) break;
+                    group.findnext();
+                }
+            }
+            if (groups.last()) break;
+            groups.findnext();
+        }
     }
+    return result;
+}
+
+   
 
     @Override
     public LinkedList<IRide> searchRidesByPickupTimeRange(IDateTime from, IDateTime to) {
@@ -329,7 +473,28 @@ public class RideSharingSystem implements IRideSharingSystem {
     }
 
     // -------------------------- Tree statistics -------------------------
-    @Override
+    @Overridepublic LinkedList<IRide> getAllRidesAlphabetically() {
+    LinkedList<IRide> result = new LinkedList<>();
+    LinkedList<IBST<Integer, IRide>> groups = ridesByPickupLocation.inOrder();
+    if (!groups.empty()) {
+        groups.findfirst();
+        while (true) {
+            LinkedList<IRide> group = groups.retrieve().inOrder();
+            if (!group.empty()) {
+                group.findfirst();
+                while (true) {
+                    result.insert(group.retrieve());
+                    if (group.last()) break;
+                    group.findnext();
+                }
+            }
+            if (groups.last()) break;
+            groups.findnext();
+        }
+    }
+    return result;
+}
+
     public int nbKeyCompRiderById(int riderId) {
         // TODO: Verify the exact nbKeyComp signature in IBST.java.
         throw new UnsupportedOperationException("TODO: verify IBST.nbKeyComp");
@@ -344,6 +509,14 @@ public class RideSharingSystem implements IRideSharingSystem {
             case DRIVERS_BY_ID: return driversById.size();
             case DRIVERS_BY_PLATE: return driversByPlate.size();
             case DRIVERS_BY_VEHICLE_TYPE: return driversByVehicleType.size();
+            
+            case RIDES_BY_ID: return ridesById.size();
+case RIDES_BY_PICKUP_LOCATION: return ridesByPickupLocation.size();
+case RIDES_BY_PICKUP_TIME: return ridesByPickupTime.size();
+
+            
+            
+            
             default: throw new UnsupportedOperationException("TODO: ride index size");
         }
     }
@@ -357,6 +530,13 @@ public class RideSharingSystem implements IRideSharingSystem {
             case DRIVERS_BY_ID: return driversById.height();
             case DRIVERS_BY_PLATE: return driversByPlate.height();
             case DRIVERS_BY_VEHICLE_TYPE: return driversByVehicleType.height();
+            
+            case RIDES_BY_ID: return ridesById.height();
+case RIDES_BY_PICKUP_LOCATION: return ridesByPickupLocation.height();
+case RIDES_BY_PICKUP_TIME: return ridesByPickupTime.height();
+
+            
+            
             default: throw new UnsupportedOperationException("TODO: ride index height");
         }
     }

@@ -1,0 +1,9 @@
+
+case RIDES_BY_ID: return ridesById.size();
+case RIDES_BY_PICKUP_LOCATION: return ridesByPickupLocation.size();
+case RIDES_BY_PICKUP_TIME: return ridesByPickupTime.size();
+
+
+case RIDES_BY_ID: return ridesById.height();
+case RIDES_BY_PICKUP_LOCATION: return ridesByPickupLocation.height();
+case RIDES_BY_PICKUP_TIME: return ridesByPickupTime.height();

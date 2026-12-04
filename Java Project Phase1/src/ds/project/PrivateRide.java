@@ -5,34 +5,14 @@
 package ds.project;
 
 public class PrivateRide extends Ride implements IPrivateRide {
-
-    private IRider rider;
-
-    public PrivateRide(String pickupLocation, IDateTime pickupTime, IDateTime dropoffTime,
-            String dropoffLocation, IDriver driver, IRider rider) {
-        super(pickupLocation, pickupTime, dropoffTime, dropoffLocation, driver);
-        if (rider == null) {
-            throw new IllegalArgumentException("Private ride requires a rider");
-        }//ensures rider is not null
+    private final IRider rider;
+    public PrivateRide(int rideId, String pickupLocation, String dropoffLocation,
+                       ITimeSlot timeSlot, IRider rider, IDriver driver) {
+        super(rideId, pickupLocation, dropoffLocation, timeSlot, driver);
+        if (rider == null) throw new IllegalArgumentException("Rider required");
         this.rider = rider;
     }
-
-    public IRider getRider() {
-        return rider;
-    }
-
-    public void setRider(IRider rider) {
-        if (rider == null) {
-            throw new IllegalArgumentException("Rider cannot be null");
-        } //inserts if not null
-        this.rider = rider;
-    }
-
-    public boolean hasRider(int riderId) {
-        return rider.getId() == riderId;
-    }
- @Override
-    public String toString() {
-        return "Private " + super.toString() + " | Rider: " + rider.getName();
-    }
+    public IRider getRider() { return rider; }
+    public boolean hasRider(int riderId) { return rider.getId() == riderId; }
+    public String toString() { return "Private " + super.toString() + " | Rider: " + rider.getName(); }
 }
