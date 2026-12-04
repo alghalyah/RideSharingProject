@@ -11,13 +11,28 @@ package ds.project;
 public class RideSharingSystem implements IRideSharingSystem {
     
    private RiderList riders;
-   private DriverList drivers ;
+   
+   //Store drivers using their IDs as keys
+   private IBST <Integer , IDriver> driversById;
+   
+   //Store drivers using their vehicle plates as keys
+   private IBST <String , IDriver> driversByPlate;
+   
+   //use nested BST because drivers can have the same vehicle type
+   private IBST<VehicleType , IBST < Integer ,IDriver>> driversByVehicleType;
+   
    private RideList rides;
    
    
    public RideSharingSystem() {
        riders = new RiderList();
-       drivers = new DriverList();
+       
+       
+       //initialize the three driver BST indexes
+       driversById = new BST<Integer , IDriver >();
+       driversByPlate=new BST<String ,IDriver>();
+       driversByVehicleType= new BST <VehicleType , IBST<Integer ,IDriver>>();
+       
        rides = new RideList();   
        
    }
@@ -63,63 +78,163 @@ public class RideSharingSystem implements IRideSharingSystem {
       
      @Override
     public boolean addDriver( IDriver driver){
-        return drivers.add(driver);
         
-    }
+        
+        //First and Second BSTs : check for duplicates
+        if(driversById.findKey(driver.getId()) || driversByPlate.findKey(driver.getVehiclePlate())){
+            return false ;
+        }
+        
+        // First BST : if no duplicates found , Insert the driver using ID
+        driversById.insert(driver.getId(), driver);
+        
+        // Second BST : Insert the driver using vehicle plate
+        driversByPlate.insert(driver.getVehiclePlate(), driver );
+        
+        
+        // Third BST: Get the driver vehicle type
+        VehicleType Type = driver.getVehicleType();
+        
+        
+        
+        // Third BST : Check if the vehicle does not exist
+        if (!driversByVehicleType.findKey(Type)){
+            
+            
+            // Create a new inner BST
+            driversByVehicleType.insert( Type , new BST < Integer , IDriver>());
+        }
+        
+        // Third BST : Find the vehicle type
+        driversByVehicleType.findKey(Type);
+        
+        // Third BST : Insert the driver into the inner BST
+        driversByVehicleType.retrieve().insert( driver.getId(), driver);
+        return true; }
+        
+        
     
     
-     @Override
-    public IDriver searchDriverById( int driverId){
-        return drivers.findById(driverId);
-    }
     
+      
+        @Override
+        public IDriver searchDriverById(int driverId){
+            
+            //First BST : Search for the driver using ID
+            if(driversById.findKey(driverId)){
+                return driversById.retrieve(); } 
+            
+            
+            //Driver not found 
+            return null;
+        }
+            
+            
     
          @Override
     public IDriver searchDriverByVehiclePlate ( String vehiclePlate){
-        return drivers.findByVehiclePlate(vehiclePlate);
+       
+        
+        //second BST : Search for the driver using vehicle plate
+        if(driversByPlate.findKey(vehiclePlate)){
+            return driversByPlate.retrieve();}
+        
+        //Driver not found 
+        return null; 
+    }
+        
+    
+    
+     @Override
+    public LinkedList<IDriver> getAllDrivers() {
+
+        //First BST : return all drivers sorted by ID
+        return driversById.inOrder();
+    }
+    
+    
+    //return the available drivers of the requested vehicle type
+    // with no overlapping rides during the given time slot
+    
+    public LinkedList<IDriver> findAvailableDrivers(
+        ITimeSlot timeSlot, VehicleType vehicleType) {
+
+    // Get drivers of the requested vehicle type
+    LinkedList<IDriver> drivers =
+        searchDriversByVehicleType(vehicleType);
+
+    // Create a list for available drivers
+    LinkedList<IDriver> available = new LinkedList<>();
+
+    if (drivers.empty())
+        return available;
+
+    drivers.findfirst();
+
+    while (true) {
+
+        IDriver driver = drivers.retrieve();
+
+        // Check if the driver is available
+        if (!driver.getSchedule().findKey(timeSlot)) {
+            available.insert(driver);
+        }
+
+        // Stop at the last driver
+        if (drivers.last())
+            break;
+
+        drivers.findnext();
     }
 
-    
-    
-       @Override  
-public LinkedList <IDriver> getAllDrivers(){
-    return drivers.getAll();
-    
+    return available;
 }
+    
+    
+    
+    
     
 
     @Override
-public LinkedList  <IDriver> searchDriversByVehicleType( VehicleType vehicleType){
-    return drivers.findByVehicleType(vehicleType);
-}
+    public LinkedList<IDriver> searchDriversByVehicleType(VehicleType vehicleType) {
+
+        //Third BST: Search for the vehicle type
+        if (driversByVehicleType.findKey(vehicleType)) {
+
+            // return all drivers from the inner BST
+            return driversByVehicleType.retrieve().inOrder();
+
+        }
+
+        //Vehicle type not found (returns empty list )
+        return new LinkedList<IDriver>();
+    }
+
+    
 
 
 
 
  @Override
- public LinkedList <IRide> searchRidesByPickupLocation ( String pickupLocation){
-     return rides.findByPickupLocation(pickupLocation);
- }
+    public LinkedList<IRide> searchRidesByPickupLocation(String pickupLocation) {
+        return rides.findByPickupLocation(pickupLocation);
+    }
 
+    @Override
+    public LinkedList<IRide> searchRidesByRiderName(String riderName) {
+        return rides.findByRiderName(riderName);
+    }
 
- @Override
- public LinkedList <IRide> searchRidesByRiderName (String riderName){
-     return rides.findByRiderName(riderName);
- }
+    @Override
+    public LinkedList<IRide> getAllRidesAlphabetically() {
+        return rides.getAllAlphabetically();
+    }
 
+    @Override
+    public boolean removeRider(int riderId) {
 
- @Override
- public LinkedList <IRide> getAllRidesAlphabetically() {
-     return rides.getAllAlphabetically();
- }
- 
- 
- 
-@Override
- public boolean removeRider(int riderId){
-     
-     IRider rider =searchRiderById(riderId);
-     
+        IRider rider = searchRiderById(riderId);
+
         //we check if the rider exists ,otherwise false
         if (rider == null) {
             return false;
@@ -211,7 +326,8 @@ public LinkedList  <IDriver> searchDriversByVehicleType( VehicleType vehicleType
                   if(ride.getDriver()!=null &&
                           ride.getDriver().getId()==driverId){
                       
-                      rides.removeRideById(ride.getRideId());
+                     //Remove the ride from all indexes and schedules
+                     cancelRide(ride.getRideId());
                   }
                      
                      if(allRides.last()){
@@ -219,41 +335,59 @@ public LinkedList  <IDriver> searchDriversByVehicleType( VehicleType vehicleType
                      }
                      
                      allRides.findnext();
-                    
-                 }
-             }
-             
-             //Remove driver from driver list
-             drivers.removeById(driverId);
-             return true;
-       
-  
- }
- 
- 
+               
+            }
+        }
 
-     @Override
-     public boolean loadRidersFromCSV ( String ridersFilePath ){
-    try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(ridersFilePath))) {
+        // First BST : remove the driver using ID
+        driversById.removeKey(driverId);
 
-             String line;
+        // Second BST : remover the driver using vehicle plate
+        driversByPlate.removeKey(driver.getVehiclePlate());
 
-             while ((line = br.readLine()) != null) {
-                 String[] parts = line.split(",");
-                 int id = Integer.parseInt(parts[0].trim());
-                 Rider r = new Rider(id);
-                 r.setName(parts[1].trim());
-                 r.setEmail(parts[2].trim());
-                 r.setPhoneNumber(parts[3].trim());
-                 r.setHomeCity(parts[4].trim());
+        // Third BST : Find the vehicle type
+        VehicleType type = driver.getVehicleType();
+        if (driversByVehicleType.findKey(type)) {
 
-                 addRider(r);
+            // Get the inner BST
+            IBST<Integer, IDriver> inner = driversByVehicleType.retrieve();
 
-             }
+            //Remove the driver from the inner BST
+            inner.removeKey(driverId);
 
-             return true;
-         } catch (java.io.IOException e) {
-             return false;
+            //Remove the vehicle type if its inner is empty
+            if (inner.empty()) {
+                driversByVehicleType.removeKey(type);
+            }
+
+        }
+
+        return true;
+
+    }
+
+    @Override
+    public boolean loadRidersFromCSV(String ridersFilePath) {
+        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(ridersFilePath))) {
+
+            String line;
+
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.split(",");
+                int id = Integer.parseInt(parts[0].trim());
+                Rider r = new Rider(id);
+                r.setName(parts[1].trim());
+                r.setEmail(parts[2].trim());
+                r.setPhoneNumber(parts[3].trim());
+                r.setHomeCity(parts[4].trim());
+
+                addRider(r);
+
+            }
+
+            return true;
+        } catch (java.io.IOException e) {
+            return false;
 
          }
      }
@@ -270,13 +404,18 @@ public LinkedList  <IDriver> searchDriversByVehicleType( VehicleType vehicleType
                  String[] parts = line.split(",");
 
                  int id = Integer.parseInt(parts[0].trim());
-                 Driver d = new Driver(id);
-
-                 d.setName(parts[1].trim());
-                 d.setPhoneNumber(parts[2].trim());
-                 d.setVehiclePlate(parts[3].trim());
-                 d.setVehicleType(VehicleType.valueOf(parts[4].trim()));
-
+                 
+                 
+                 
+                 
+                 Driver d = new Driver(id , parts[1].trim(), parts[2].trim(), 
+                 parts[3].trim() , 
+                         VehicleType.valueOf(parts[4].trim()));
+                         
+                 
+                 
+                 //Add the driver to the three BSTs
+               
                  addDriver(d);
 
              }
@@ -364,7 +503,7 @@ public LinkedList  <IDriver> searchDriversByVehicleType( VehicleType vehicleType
                    
                    if(allRides.last())
                    break;
-                   
+                  
                    allRides.findnext();
            }
            }
