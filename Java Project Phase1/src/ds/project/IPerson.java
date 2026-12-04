@@ -1,8 +1,8 @@
-package ds.project;
-
 /**
  * Fields and behavior shared by riders and drivers.
  */
+package ds.project;
+
 public interface IPerson {
 
     // Returns the unique ID of this person.

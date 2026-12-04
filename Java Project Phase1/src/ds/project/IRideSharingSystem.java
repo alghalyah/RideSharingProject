@@ -100,3 +100,4 @@ public interface IRideSharingSystem {
 
 	// height() of the given index; for a BST inside a BST, the height of the outer BST.
 	int indexHeight(IndexName index);
+}

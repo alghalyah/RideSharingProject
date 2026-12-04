@@ -1,6 +1,8 @@
-package ds.project;/**
+/**
  * A ride. Rides are immutable and compared by ride ID.
  */
+package ds.project;
+
 public interface IRide extends Comparable<IRide> {
 
 	// Returns the ride ID (assigned by the system).

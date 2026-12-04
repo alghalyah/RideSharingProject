@@ -1,13 +1,7 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
+
 package ds.project;
 
-/**
- *
- * @author alghalyah
- */
+
 public class Driver extends Person implements IDriver {
    
     
@@ -57,9 +51,8 @@ public class Driver extends Person implements IDriver {
         
         
         //Compare the drivers based on their unique IDs
-        @Override
    public int compareTo(IDriver other) {
-   return Integer.compare(this.getId(), other.getId());
+   return Integer.compare(this.getId(), other.getId() );
    }
    
  @Override

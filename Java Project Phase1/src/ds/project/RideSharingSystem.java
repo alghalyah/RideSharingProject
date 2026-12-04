@@ -14,7 +14,7 @@ public class RideSharingSystem implements IRideSharingSystem {
     
     
     
-    private final IBST<Integer, IRide> ridesById = new BST<>();
+private final IBST<Integer, IRide> ridesById = new BST<>();
 private final IBST<String, IBST<Integer, IRide>> ridesByPickupLocation = new BST<>();
 private final IBST<IDateTime, IBST<Integer, IRide>> ridesByPickupTime = new BST<>();
 private int nextRideId = 1;
@@ -29,7 +29,7 @@ private int nextRideId = 1;
         driversByVehicleType = new BST<VehicleType, IBST<Integer, IDriver>>();
     }
 
-    // --------------------------- CSV loading ---------------------------
+	// ---------------------------------------------------------------- csv loading
     @Override
     public int loadRidersFromCSV(String ridersFilePath) {
         int riderCount = 0;
@@ -84,7 +84,7 @@ private int nextRideId = 1;
         }
     }
 
-    // ------------------------------ Riders ------------------------------
+// ---------------------------------------------------------------- riders
     @Override
     public boolean addRider(IRider rider) {
         if (rider == null || ridersById.findKey(rider.getId())) {
@@ -163,7 +163,7 @@ private int nextRideId = 1;
         return true;
     }
 
-    // ------------------------------ Drivers -----------------------------
+// --------------------------------------------------------------- drivers
     @Override
     public boolean addDriver(IDriver driver) {
         if (driver == null) {
@@ -287,7 +287,7 @@ private int nextRideId = 1;
         return true;
     }
 
-    // ------------------------------- Rides ------------------------------
+// ----------------------------------------------------------------- rides
     
     @Override
     public int loadRidesFromCSV(String ridesFilePath) {
@@ -472,28 +472,7 @@ private int nextRideId = 1;
         throw new UnsupportedOperationException("TODO: Phase 2 pickup-time index");
     }
 
-    // -------------------------- Tree statistics -------------------------
-    @Overridepublic LinkedList<IRide> getAllRidesAlphabetically() {
-    LinkedList<IRide> result = new LinkedList<>();
-    LinkedList<IBST<Integer, IRide>> groups = ridesByPickupLocation.inOrder();
-    if (!groups.empty()) {
-        groups.findfirst();
-        while (true) {
-            LinkedList<IRide> group = groups.retrieve().inOrder();
-            if (!group.empty()) {
-                group.findfirst();
-                while (true) {
-                    result.insert(group.retrieve());
-                    if (group.last()) break;
-                    group.findnext();
-                }
-            }
-            if (groups.last()) break;
-            groups.findnext();
-        }
-    }
-    return result;
-}
+// ------------------------------------------------------- tree statistics
 
     public int nbKeyCompRiderById(int riderId) {
         // TODO: Verify the exact nbKeyComp signature in IBST.java.
