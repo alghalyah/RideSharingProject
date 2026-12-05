@@ -466,17 +466,35 @@ private int nextRideId = 1;
 }
 
    
-
-    @Override
-    public LinkedList<IRide> searchRidesByPickupTimeRange(IDateTime from, IDateTime to) {
-        throw new UnsupportedOperationException("TODO: Phase 2 pickup-time index");
+public LinkedList<IRide> searchRidesByPickupTimeRange(IDateTime from, IDateTime to) {
+    LinkedList<IRide> result = new LinkedList<>();
+    if (from == null || to == null || from.compareTo(to) > 0) return result;
+    LinkedList<IBST<Integer, IRide>> groups = ridesByPickupTime.rangeSearch(from, to);
+    if (!groups.empty()) {
+        groups.findfirst();
+        while (true) {
+            LinkedList<IRide> group = groups.retrieve().inOrder();
+            if (!group.empty()) {
+                group.findfirst();
+                while (true) {
+                    result.insert(group.retrieve());
+                    if (group.last()) break;
+                    group.findnext();
+                }
+            }
+            if (groups.last()) break;
+            groups.findnext();
+        }
     }
+    return result;
+}
+
+   
 
 // ------------------------------------------------------- tree statistics
 
     public int nbKeyCompRiderById(int riderId) {
-        // TODO: Verify the exact nbKeyComp signature in IBST.java.
-        throw new UnsupportedOperationException("TODO: verify IBST.nbKeyComp");
+        return ridersById.nbKeyComp(riderId);
     }
 
     @Override
@@ -495,8 +513,8 @@ case RIDES_BY_PICKUP_TIME: return ridesByPickupTime.size();
 
             
             
-            
-            default: throw new UnsupportedOperationException("TODO: ride index size");
+            //All nine indexes are handled above
+            default: throw new UnsupportedOperationException("Unknown index");
         }
     }
 
@@ -515,8 +533,8 @@ case RIDES_BY_PICKUP_LOCATION: return ridesByPickupLocation.height();
 case RIDES_BY_PICKUP_TIME: return ridesByPickupTime.height();
 
             
-            
-            default: throw new UnsupportedOperationException("TODO: ride index height");
+            //All nine indexes are handled above
+            default: throw new UnsupportedOperationException("Unknown index");
         }
     }
 
