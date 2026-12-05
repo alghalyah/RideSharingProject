@@ -1,7 +1,4 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
+
 package ds.project;
 
 public class PrivateRide extends Ride implements IPrivateRide {
@@ -17,14 +14,17 @@ public class PrivateRide extends Ride implements IPrivateRide {
         this.rider = rider;
     }
 
+    @Override
     public IRider getRider() {
         return rider;
     }
 
+    @Override
     public boolean hasRider(int riderId) {
         return rider.getId() == riderId;
     }
 
+    @Override
     public String toString() {
         return "Private " + super.toString() + " | Rider: " + rider.getName();
     }

@@ -1,7 +1,4 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
+
 package ds.project;
 
 public class DateTime implements IDateTime {
@@ -17,30 +14,37 @@ public class DateTime implements IDateTime {
         this.minute = minute;
     }
 
+    @Override
     public int getYear() {
         return year;
     }
 
+    @Override
     public int getMonth() {
         return month;
     }
 
+    @Override
     public int getDay() {
         return day;
     }
 
+    @Override
     public int getHour() {
         return hour;
     }
 
+    @Override
     public int getMinute() {
         return minute;
     }
 
+    @Override
     public String format() {
         return String.format("%02d/%02d/%04d %02d:%02d", month, day, year, hour, minute);
     }
 
+    @Override
     public int compareTo(IDateTime other) {
         if (other == null) {
             throw new IllegalArgumentException("Date cannot be null");
@@ -64,6 +68,7 @@ public class DateTime implements IDateTime {
         return Integer.compare(minute, other.getMinute());
     }
 
+    @Override
     public String toString() {
         return format();
     }
